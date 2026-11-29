@@ -383,9 +383,44 @@
   40% { transform: scale(1.35); }
   100% { transform: scale(1); }
 }
+/* ── Misiones: estética de aventura 16 bits ──
+   Paneles de esquinas casi rectas con borde grueso y sombra dura, como los
+   cuadros de diálogo de los juegos de píxeles. Usa los colores del tema, así
+   que funciona igual de día y de noche. */
+.mundo-pixel .tarjeta,
+.panel-pixel {
+  border-radius: 6px;
+  border: 3px solid rgb(var(--bosque) / 0.85);
+  box-shadow: 4px 4px 0 rgb(var(--bosque) / 0.25);
+}
+.mundo-pixel .tarjeta {
+  background-image: linear-gradient(rgb(var(--bosque) / 0.04) 1px, transparent 1px);
+  background-size: 100% 4px;
+}
+.mundo-pixel .btn,
+.mundo-pixel .chip {
+  border-radius: 6px;
+}
+.barra-pixel {
+  border-radius: 2px;
+  box-shadow: 0 0 0 2px #1B1B2F;
+}
+.barra-pixel > div {
+  /* rayitas como segmentos de una barra de vida */
+  background-image: repeating-linear-gradient(90deg, transparent 0 7px, rgba(0, 0, 0, 0.18) 7px 8px);
+}
+.latido { animation: latido 0.9s steps(2) infinite; }
+@keyframes latido {
+  50% { transform: scale(1.06); }
+}
+.parpadeo { animation: parpadeo 2.4s steps(2) infinite; }
+@keyframes parpadeo {
+  50% { opacity: 0.15; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .aviso-heroe, .temblor, .nivel-pop, .rayos-heroe, .aura-heroe, .mascota-heroe,
-  .jefe-flota, .jefe-golpe, .check-pop {
+  .jefe-flota, .jefe-golpe, .check-pop, .latido, .parpadeo {
     animation: none;
   }
 }

@@ -1,4 +1,5 @@
 import { OBJETO_POR_ID } from '../../data/heroe'
+import Sprite from './Sprite'
 
 // Retrato del héroe: el avatar del usuario dentro de un círculo con el color
 // del aura equipada, el sombrero encima, el objeto de mano a la derecha y la
@@ -13,10 +14,10 @@ export default function RetratoHeroe({ icono, equipado = {}, tam = 88, herido = 
   return (
     <div className={`relative shrink-0 ${className}`} style={{ width: tam, height: tam }} aria-hidden="true">
       <div
-        className={`absolute inset-0 rounded-full ${aura ? 'aura-heroe' : ''}`}
+        className={`absolute inset-0 rounded-[22%] ${aura ? 'aura-heroe' : ''}`}
         style={{
           background: `radial-gradient(circle at 50% 40%, ${color}EE, ${color}88 60%, ${color}33)`,
-          boxShadow: aura ? `0 0 ${18 * f}px ${color}AA` : 'none',
+          boxShadow: `inset 0 0 0 ${Math.max(2, 3 * f)}px #1B1B2F, inset 0 0 0 ${Math.max(3, 5 * f)}px ${color}${aura ? `, 0 0 ${18 * f}px ${color}AA` : ''}`,
         }}
       />
       <span
@@ -26,18 +27,18 @@ export default function RetratoHeroe({ icono, equipado = {}, tam = 88, herido = 
         {icono || '🙂'}
       </span>
       {cabeza && (
-        <span className="absolute left-1/2 -translate-x-1/2" style={{ top: -14 * f, fontSize: 30 * f, lineHeight: 1 }}>
-          {cabeza.emoji}
+        <span className="absolute left-1/2 -translate-x-1/2" style={{ top: -16 * f, lineHeight: 0 }}>
+          <Sprite id={cabeza.id} tam={28 * f} />
         </span>
       )}
       {mano && (
-        <span className="absolute" style={{ right: -8 * f, bottom: 6 * f, fontSize: 28 * f, lineHeight: 1 }}>
-          {mano.emoji}
+        <span className="absolute" style={{ right: -10 * f, bottom: 4 * f, lineHeight: 0 }}>
+          <Sprite id={mano.id} tam={30 * f} />
         </span>
       )}
       {mascota && (
-        <span className="mascota-heroe absolute" style={{ left: -10 * f, bottom: -4 * f, fontSize: 26 * f, lineHeight: 1 }}>
-          {mascota.emoji}
+        <span className="mascota-heroe absolute" style={{ left: -12 * f, bottom: -6 * f, lineHeight: 0 }}>
+          <Sprite id={mascota.id} tam={26 * f} />
         </span>
       )}
     </div>

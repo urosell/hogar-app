@@ -39,6 +39,8 @@ export default {
         // Poppins para todo (estilo ilustrado plano). Se carga en index.html.
         sans: ['Poppins', '-apple-system', 'BlinkMacSystemFont', '"Segoe UI"', 'Roboto', 'system-ui', 'sans-serif'],
         display: ['Poppins', 'system-ui', 'sans-serif'],
+        // Títulos y números de Misiones (estética de aventura 16 bits).
+        pixel: ['"Pixelify Sans"', 'Poppins', 'system-ui', 'sans-serif'],
       },
       // Escala de tamaños reducida ~1px respecto al default de Tailwind
       // (texto un poco más pequeño, sin tocar el espaciado/layout).

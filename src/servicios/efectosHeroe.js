@@ -51,7 +51,7 @@ function audio() {
 }
 
 // Una nota corta con envolvente (ataque rápido, caída exponencial).
-function nota(ac, freq, inicio, dur = 0.14, tipo = 'triangle', vol = 0.18) {
+function nota(ac, freq, inicio, dur = 0.14, tipo = 'square', vol = 0.08) {
   const o = ac.createOscillator()
   const g = ac.createGain()
   o.type = tipo
@@ -80,7 +80,7 @@ export const sonidos = {
   },
   botin() {
     const ac = audio(); if (!ac) return
-    ;[4, 6, 8, 9].forEach((g, i) => nota(ac, DO[g], 0.3 + i * 0.06, 0.2, 'sine', 0.16))
+    ;[4, 6, 8, 9].forEach((g, i) => nota(ac, DO[g], 0.3 + i * 0.06, 0.2, 'square', 0.07))
   },
   nivel() {
     const ac = audio(); if (!ac) return
@@ -90,7 +90,7 @@ export const sonidos = {
   },
   reto() {
     const ac = audio(); if (!ac) return
-    ;[5, 7, 9].forEach((g, i) => nota(ac, DO[g], 0.15 + i * 0.09, 0.18, 'sine', 0.14))
+    ;[5, 7, 9].forEach((g, i) => nota(ac, DO[g], 0.15 + i * 0.09, 0.18, 'square', 0.07))
   },
   dano() {
     const ac = audio(); if (!ac) return

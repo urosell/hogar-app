@@ -4,6 +4,7 @@ import { useIdioma } from '../../context/IdiomaContext'
 import { escucharHeroe, sonidos, vibrar } from '../../servicios/efectosHeroe'
 import { OBJETO_POR_ID, RAREZAS, JEFES, RETO_POR_ID, hpMaxima } from '../../data/heroe'
 import RetratoHeroe from './RetratoHeroe'
+import Sprite, { TextoPixel } from './Sprite'
 
 // Capa global (montada en App) que celebra lo que pasa al héroe: confeti,
 // avisos flotantes, sonidos, vibración, destello rojo al recibir daño y las
@@ -239,15 +240,15 @@ export default function CapaHeroe() {
         aria-live="polite"
       >
         {avisos.map((a) => (
-          <div key={a.id} className={`aviso-heroe aviso-${a.estilo} rounded-2xl px-4 py-2 text-sm font-bold shadow-tarjeta`}>
-            {a.texto}
+          <div key={a.id} className={`aviso-heroe aviso-${a.estilo} panel-pixel px-4 py-2 text-sm font-bold`}>
+            <TextoPixel texto={a.texto} />
           </div>
         ))}
       </div>
 
       {grande && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 p-6" onClick={cerrar}>
-          <div className="nivel-pop w-full max-w-xs rounded-3xl bg-crema-claro p-6 text-center shadow-tarjeta" onClick={(e) => e.stopPropagation()}>
+          <div className="nivel-pop panel-pixel w-full max-w-xs bg-crema-claro p-6 text-center" onClick={(e) => e.stopPropagation()}>
             {grande.tipo === 'nivel' && (
               <>
                 <div className="relative mx-auto mb-4 flex h-32 w-32 items-center justify-center">
@@ -255,21 +256,21 @@ export default function CapaHeroe() {
                   <RetratoHeroe icono={usuario?.icono} equipado={heroe?.equipado} tam={96} />
                 </div>
                 <p className="text-sm font-bold uppercase tracking-widest text-oliva">{t('heroe.subeNivel')}</p>
-                <p className="text-6xl font-bold text-bosque">{grande.nivel}</p>
+                <p className="font-pixel text-6xl text-bosque">{grande.nivel}</p>
                 <p className="mt-2 text-sm text-oliva-oscuro">{t('heroe.subeNivelTexto', { hp: hpMaxima(grande.nivel) })}</p>
               </>
             )}
             {grande.tipo === 'jefe' && (
               <>
-                <p className="mb-2 text-7xl">{JEFE_POR_ID[grande.jefe]?.emoji}💥</p>
+                <p className="mb-3 flex items-center justify-center gap-2"><Sprite id={grande.jefe} tam={72} /><Sprite id="golpe" tam={40} /></p>
                 <p className="text-sm font-bold uppercase tracking-widest text-oliva">{t('heroe.jefeDerrotado')}</p>
                 <p className="text-2xl font-bold text-bosque">{t('heroe.jefe.' + grande.jefe)}</p>
-                <p className="mt-2 text-sm text-oliva-oscuro">+{grande.xp} XP · +{grande.oro} 🪙 · 🎁</p>
+                <p className="mt-2 text-sm text-oliva-oscuro"><TextoPixel texto={`+${grande.xp} XP · +${grande.oro} 🪙 · 🎁`} /></p>
               </>
             )}
             {grande.tipo === 'muerte' && (
               <>
-                <p className="mb-2 text-7xl">💀</p>
+                <p className="mb-3 flex justify-center"><Sprite id="calavera" tam={72} /></p>
                 <p className="text-2xl font-bold text-marron">{t('heroe.caido')}</p>
                 <ul className="mt-3 space-y-1 text-sm text-oliva-oscuro">
                   {grande.rachaPerdida > 0 && <li>{t('heroe.caidoRacha', { n: grande.rachaPerdida })}</li>}
@@ -281,7 +282,7 @@ export default function CapaHeroe() {
             )}
             {grande.tipo === 'informe' && (
               <>
-                <p className="mb-2 text-6xl">🩸</p>
+                <p className="mb-3 flex justify-center"><Sprite id="corazonVacio" tam={56} /></p>
                 <p className="text-xl font-bold text-marron">{t('heroe.informeTitulo')}</p>
                 <ul className="mt-3 max-h-60 space-y-1.5 overflow-y-auto text-left text-sm">
                   {grande.danos.map((d, i) => (
@@ -289,7 +290,7 @@ export default function CapaHeroe() {
                       <span className="truncate text-bosque">
                         {t('heroe.motivo.' + d.motivo)}{d.titulo ? `: ${d.titulo}` : d.jefe ? `: ${t('heroe.jefe.' + d.jefe)}` : ''}
                       </span>
-                      <span className="shrink-0 font-bold text-marron">−{d.n} ❤️</span>
+                      <span className="shrink-0 font-bold text-marron"><TextoPixel texto={`−${d.n} ❤️`} tam={12} /></span>
                     </li>
                   ))}
                 </ul>
