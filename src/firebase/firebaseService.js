@@ -43,6 +43,9 @@ import {
   sumarDias,
   danoAbandono,
   diasHabitoPerdidos,
+  normalizarFrecuencia,
+  puedeHacerHoy,
+  marcarHabito,
   estaVencida,
   normalizarHeroe,
   dificultadPorPuntos,
@@ -1458,7 +1461,7 @@ export function escucharMisionesCerradas(hogarId, uid, dia, cb) {
   return onSnapshot(q, (snap) => cb(snap.docs.map((d) => ({ id: d.id, ...d.data() }))))
 }
 
-export async function crearMision(hogarId, uid, { titulo, notas, dificultad, atributo, repetir, fechaLimite }) {
+export async function crearMision(hogarId, uid, { titulo, notas, dificultad, atributo, repetir, frecuencia, fechaLimite }) {
   const ahora = new Date()
   await addDoc(misionesCol(hogarId), {
     uid,
@@ -1467,6 +1470,7 @@ export async function crearMision(hogarId, uid, { titulo, notas, dificultad, atr
     dificultad,
     atributo,
     repetir: repetir || null,
+    frecuencia: repetir ? normalizarFrecuencia(frecuencia) : null,
     fechaLimite: repetir ? null : fechaLimite || null,
     estado: 'pendiente',
     creada: serverTimestamp(),
@@ -1478,13 +1482,16 @@ export async function crearMision(hogarId, uid, { titulo, notas, dificultad, atr
   })
 }
 
-export async function actualizarMision(hogarId, misionId, { titulo, notas, dificultad, atributo, repetir, fechaLimite }) {
+export async function actualizarMision(hogarId, misionId, { titulo, notas, dificultad, atributo, repetir, frecuencia, fechaLimite }) {
   await updateDoc(doc(db, 'hogares', hogarId, 'misiones', misionId), {
+    // Cambiar la frecuencia no castiga hacia atrás: se cuenta desde hoy.
+    ...(repetir ? { revisadaHasta: sumarDias(claveDia(), -1) } : {}),
     titulo: titulo.trim(),
     notas: (notas || '').trim(),
     dificultad,
     atributo,
     repetir: repetir || null,
+    frecuencia: repetir ? normalizarFrecuencia(frecuencia) : null,
     fechaLimite: repetir ? null : fechaLimite || null,
   })
 }
@@ -1502,14 +1509,15 @@ export async function completarMision(hogarId, uid, misionId) {
     const m = sM.data()
     const ahora = new Date()
     const hoy = claveDia(ahora)
-    if (m.estado !== 'pendiente' || (m.repetir === 'diaria' && m.ultimaHecha === hoy)) return { eventos: [] }
+    if (m.estado !== 'pendiente' || (m.repetir === 'diaria' && !puedeHacerHoy(m, hoy))) return { eventos: [] }
     const r = aplicarCompletado(sU.data()?.heroe, {
       dificultad: m.dificultad, atributo: m.atributo, ahora, uid,
     })
     tx.update(refUsuario(uid), { heroe: r.heroe })
     if (m.repetir === 'diaria') {
-      const seguida = m.ultimaHecha === sumarDias(hoy, -1)
-      tx.update(refM, { ultimaHecha: hoy, rachaHabito: seguida ? (m.rachaHabito || 0) + 1 : 1, revisadaHasta: sumarDias(hoy, -1) })
+      // revisadaHasta no se toca: en los de "N por semana" la semana se
+      // evalúa al acabar (y diasHabitoPerdidos ya mira ultimaHecha).
+      tx.update(refM, marcarHabito(m, hoy))
     } else {
       tx.update(refM, { estado: 'hecha', cerradaDia: hoy, cerradaMs: ahora.getTime(), xpGanada: r.xp, critico: !!r.critico })
     }

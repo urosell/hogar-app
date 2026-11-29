@@ -36,11 +36,16 @@ import {
   resumenHeroe,
   danoAbandono,
   nivelAtributo,
+  frecuenciaDe,
+  tocaHoy,
+  puedeHacerHoy,
+  cuotaSemana,
+  habitoEnRiesgo,
 } from '../data/heroe'
 import { emitirHeroe, sonidoActivo, setSonidoActivo } from '../servicios/efectosHeroe'
 import { Modal, Vacio, IconoMas, SkeletonTarjetas, Desplegable } from '../components/ui'
 import RetratoHeroe from '../components/heroe/RetratoHeroe'
-import { MESES_CORTO } from '../data/i18n'
+import { MESES_CORTO, DIAS_SEMANA } from '../data/i18n'
 
 const JEFE_POR_ID = Object.fromEntries(JEFES.map((j) => [j.id, j]))
 const MINUTOS_BORRAR_GRATIS = 10
@@ -118,7 +123,7 @@ export default function Misiones({ activo }) {
   }, [hogarId, uid, visitado, hoy])
 
   const habitos = useMemo(
-    () => misiones.filter((m) => m.repetir === 'diaria').sort((a, b) => (a.ultimaHecha === hoy) - (b.ultimaHecha === hoy) || (a.creadaMs || 0) - (b.creadaMs || 0)),
+    () => misiones.filter((m) => m.repetir === 'diaria').sort((a, b) => !puedeHacerHoy(a, hoy) - !puedeHacerHoy(b, hoy) || (a.ultimaHecha === hoy) - (b.ultimaHecha === hoy) || (a.creadaMs || 0) - (b.creadaMs || 0)),
     [misiones, hoy]
   )
   const unaVez = useMemo(
@@ -398,25 +403,37 @@ function textoFecha(t, idioma, fecha, hoy) {
   return { texto: n < 7 ? t('mis.venceEn', { n }) : `${d.getDate()} ${MESES_CORTO[idioma][d.getMonth()]}`, urgente: false }
 }
 
+// "Cada día", "L · X · V" o "3× semana".
+function textoFrecuencia(t, idioma, m) {
+  const f = frecuenciaDe(m)
+  if (f.modo === 'dias') return f.dias.map((d) => DIAS_SEMANA[idioma][d]).join(' · ')
+  if (f.modo === 'semana') return t('mis.vecesSemanaCorto', { n: f.veces })
+  return t('mis.cadaDiaCorto')
+}
+
 function MisionFila({ m, hoy, saliendo, onCompletar, onAbrir }) {
   const { t, idioma } = useIdioma()
   const dif = DIFICULTADES[m.dificultad] || DIFICULTADES.facil
   const attr = ATRIBUTOS[m.atributo] || ATRIBUTOS.hogar
-  const hechaHoy = m.repetir === 'diaria' && m.ultimaHecha === hoy
+  const habito = m.repetir === 'diaria'
+  const hechaHoy = habito && m.ultimaHecha === hoy
+  const descanso = habito && !hechaHoy && !tocaHoy(m, hoy)
+  const bloqueada = hechaHoy || descanso
+  const cuota = habito ? cuotaSemana(m, hoy) : null
   const fecha = textoFecha(t, idioma, m.fechaLimite, hoy)
   const [pop, setPop] = useState(false)
   // En riesgo: lo que te costará no hacerla (hábitos y misiones con fecha).
-  const enRiesgo = !hechaHoy && (m.repetir === 'diaria' || m.fechaLimite)
+  const enRiesgo = habito ? habitoEnRiesgo(m, hoy) : !!m.fechaLimite
   return (
-    <div className={`tarjeta flex items-center gap-3 py-3 ${saliendo ? 'salida-completado' : ''} ${hechaHoy ? 'opacity-60' : ''}`}>
+    <div className={`tarjeta flex items-center gap-3 py-3 ${saliendo ? 'salida-completado' : ''} ${bloqueada ? 'opacity-60' : ''}`}>
       <button
         onClick={(e) => {
-          if (hechaHoy) return
+          if (bloqueada) return
           setPop(true)
           setTimeout(() => setPop(false), 400)
           onCompletar(e)
         }}
-        disabled={hechaHoy}
+        disabled={bloqueada}
         className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-[3px] text-lg font-bold transition-colors ${pop ? 'check-pop' : ''}`}
         style={{
           borderColor: dif.color,
@@ -425,14 +442,16 @@ function MisionFila({ m, hoy, saliendo, onCompletar, onAbrir }) {
         }}
         aria-label={t('mis.completar', { titulo: m.titulo })}
       >
-        {hechaHoy || pop ? '✓' : ''}
+        {hechaHoy || pop ? '✓' : descanso ? '💤' : ''}
       </button>
       <button onClick={onAbrir} className="min-w-0 flex-1 text-left">
         <p className={`truncate font-semibold ${hechaHoy ? 'text-oliva-oscuro line-through' : 'text-bosque'}`}>{m.titulo}</p>
         <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-oliva-oscuro">
           <span>{attr.emoji} {t('heroe.dif.' + m.dificultad)}</span>
           <span className="font-semibold text-oliva">+{dif.xp} XP</span>
-          {m.repetir === 'diaria' && m.rachaHabito > 0 && <span>🔥 {m.rachaHabito}</span>}
+          {habito && <span>{textoFrecuencia(t, idioma, m)}</span>}
+          {cuota && <span className={cuota.faltan === 0 ? 'font-semibold text-oliva' : ''}>{cuota.hechas}/{cuota.veces}</span>}
+          {habito && m.rachaHabito > 0 && <span>🔥 {m.rachaHabito}</span>}
           {fecha && <span className={fecha.urgente ? 'font-bold text-marron' : ''}>⏳ {fecha.texto}</span>}
         </p>
       </button>
@@ -443,7 +462,7 @@ function MisionFila({ m, hoy, saliendo, onCompletar, onAbrir }) {
 
 // ── Detalle (editar / abandonar / borrar) ──
 function DetalleMision({ m, hoy, onEditar, onAbandonar, onEliminar }) {
-  const { t } = useIdioma()
+  const { t, idioma } = useIdioma()
   const [confirmar, setConfirmar] = useState(false)
   const dif = DIFICULTADES[m.dificultad] || DIFICULTADES.facil
   const gratis = Date.now() - (m.creadaMs || 0) < MINUTOS_BORRAR_GRATIS * 60 * 1000
@@ -452,12 +471,13 @@ function DetalleMision({ m, hoy, onEditar, onAbandonar, onEliminar }) {
       {m.notas && <p className="whitespace-pre-wrap text-sm text-bosque">{m.notas}</p>}
       <div className="grid grid-cols-3 gap-2 text-center">
         <Dato titulo={t('mis.recompensa')} valor={`+${dif.xp} XP`} sub={`+${dif.oro} 🪙`} />
-        <Dato titulo={t('mis.siFallas')} valor={m.repetir === 'diaria' || m.fechaLimite ? `−${dif.dano} ❤️` : '—'} sub={m.repetir === 'diaria' ? t('mis.cadaDia') : ''} />
+        <Dato titulo={t('mis.siFallas')} valor={m.repetir === 'diaria' || m.fechaLimite ? `−${dif.dano} ❤️` : '—'} sub={m.repetir === 'diaria' ? t('mis.castigo.' + frecuenciaDe(m).modo) : ''} />
         <Dato titulo={t('mis.atributo')} valor={ATRIBUTOS[m.atributo]?.emoji} sub={t('heroe.attr.' + m.atributo)} />
       </div>
       {m.repetir === 'diaria' && (
         <p className="text-sm text-oliva-oscuro">
-          {m.ultimaHecha === hoy ? t('mis.habitoHechoHoy') : t('mis.habitoPendiente')} · 🔥 {m.rachaHabito || 0}
+          {textoFrecuencia(t, idioma, m)} · {m.ultimaHecha === hoy ? t('mis.habitoHechoHoy') : !tocaHoy(m, hoy) ? t('mis.habitoDescanso') : t('mis.habitoPendiente')}
+          {cuotaSemana(m, hoy) && ` · ${t('mis.estaSemanaN', { n: cuotaSemana(m, hoy).hechas, de: cuotaSemana(m, hoy).veces })}`} · 🔥 {m.rachaHabito || 0}
         </p>
       )}
       <button onClick={onEditar} className="btn btn-secundario w-full">{t('mis.editar')}</button>
@@ -492,12 +512,15 @@ function Dato({ titulo, valor, sub }) {
 
 // ── Formulario crear/editar ──
 function MisionModal({ abierto, mision, hoy, onCerrar, onGuardar }) {
-  const { t } = useIdioma()
+  const { t, idioma } = useIdioma()
   const [titulo, setTitulo] = useState('')
   const [notas, setNotas] = useState('')
   const [dificultad, setDificultad] = useState('facil')
   const [atributo, setAtributo] = useState('hogar')
   const [repetir, setRepetir] = useState(null)
+  const [modoFrec, setModoFrec] = useState('diaria')
+  const [diasFrec, setDiasFrec] = useState([0, 2, 4])
+  const [vecesFrec, setVecesFrec] = useState(3)
   const [fecha, setFecha] = useState(null)
   const [guardando, setGuardando] = useState(false)
 
@@ -508,6 +531,10 @@ function MisionModal({ abierto, mision, hoy, onCerrar, onGuardar }) {
     setDificultad(mision?.dificultad || 'facil')
     setAtributo(mision?.atributo || 'hogar')
     setRepetir(mision?.repetir || null)
+    const f = frecuenciaDe(mision)
+    setModoFrec(f.modo)
+    setDiasFrec(f.modo === 'dias' ? f.dias : [0, 2, 4])
+    setVecesFrec(f.modo === 'semana' ? f.veces : 3)
     setFecha(mision?.fechaLimite || null)
     setGuardando(false)
   }, [abierto, mision])
@@ -526,7 +553,8 @@ function MisionModal({ abierto, mision, hoy, onCerrar, onGuardar }) {
     if (!titulo.trim() || guardando) return
     setGuardando(true)
     try {
-      await onGuardar({ titulo, notas, dificultad, atributo, repetir, fechaLimite: fecha })
+      const frecuencia = modoFrec === 'dias' ? { modo: 'dias', dias: diasFrec } : modoFrec === 'semana' ? { modo: 'semana', veces: vecesFrec } : null
+      await onGuardar({ titulo, notas, dificultad, atributo, repetir, frecuencia, fechaLimite: fecha })
     } finally {
       setGuardando(false)
     }
@@ -580,8 +608,44 @@ function MisionModal({ abierto, mision, hoy, onCerrar, onGuardar }) {
             <button type="button" onClick={() => setRepetir(null)} className={pastilla(!repetir)}>{t('mis.unaVez')}</button>
             <button type="button" onClick={() => setRepetir('diaria')} className={pastilla(repetir === 'diaria')}>🔁 {t('mis.diaria')}</button>
           </div>
-          {repetir === 'diaria' && <p className="mt-1.5 text-xs text-oliva-oscuro">{t('mis.diariaAyuda', { dano: dif.dano })}</p>}
         </div>
+
+        {repetir === 'diaria' && (
+          <div>
+            <label className="etiqueta">{t('mis.frecuencia')}</label>
+            <div className="flex flex-wrap gap-1.5">
+              {['diaria', 'dias', 'semana'].map((mo) => (
+                <button type="button" key={mo} onClick={() => setModoFrec(mo)} className={pastilla(modoFrec === mo)}>{t('mis.frec.' + mo)}</button>
+              ))}
+            </div>
+            {modoFrec === 'dias' && (
+              <div className="mt-2 grid grid-cols-7 gap-1">
+                {DIAS_SEMANA[idioma].map((nombre, d) => {
+                  const on = diasFrec.includes(d)
+                  return (
+                    <button
+                      type="button"
+                      key={d}
+                      onClick={() => setDiasFrec((l) => (on ? (l.length > 1 ? l.filter((x) => x !== d) : l) : [...l, d].sort()))}
+                      className={`h-10 rounded-xl text-sm font-bold transition-colors ${on ? 'bg-oliva text-crema-claro' : 'bg-crema-oscuro text-bosque'}`}
+                      aria-pressed={on}
+                    >
+                      {nombre}
+                    </button>
+                  )
+                })}
+              </div>
+            )}
+            {modoFrec === 'semana' && (
+              <div className="mt-2 flex items-center gap-3">
+                <button type="button" onClick={() => setVecesFrec((v) => Math.max(1, v - 1))} disabled={vecesFrec <= 1} className="h-10 w-10 rounded-full bg-crema-oscuro text-lg font-bold text-bosque disabled:opacity-40" aria-label="−">−</button>
+                <span className="min-w-[7rem] text-center font-bold text-bosque">{t('mis.vecesSemana', { n: vecesFrec })}</span>
+                <button type="button" onClick={() => setVecesFrec((v) => Math.min(6, v + 1))} disabled={vecesFrec >= 6} className="h-10 w-10 rounded-full bg-crema-oscuro text-lg font-bold text-bosque disabled:opacity-40" aria-label="+">+</button>
+              </div>
+            )}
+            <p className="mt-1.5 text-xs text-oliva-oscuro">{t('mis.frecAyuda.' + (modoFrec === 'dias' && diasFrec.length === 7 ? 'diaria' : modoFrec), { dano: dif.dano })}</p>
+          </div>
+        )}
 
         {!repetir && (
           <div>

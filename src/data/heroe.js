@@ -465,18 +465,116 @@ export function danoAbandono(dificultad) {
   return Math.ceil((DIFICULTADES[dificultad] || DIFICULTADES.facil).dano / 2)
 }
 
-// Días de un hábito diario que se quedaron sin hacer, desde el último
-// revisado hasta AYER (hoy aún estás a tiempo). Máximo 3 para no hundir a
-// nadie que vuelve de vacaciones. El día de creación no cuenta.
+// ── Frecuencia de los hábitos ──
+// `repetir: 'diaria'` marca un hábito. `frecuencia` dice cuándo toca:
+//   { modo: 'diaria' }                → cada día (lo de siempre; también si falta)
+//   { modo: 'dias', dias: [0, 2, 4] } → días concretos (0 = lunes … 6 = domingo)
+//   { modo: 'semana', veces: 3 }      → N veces por semana, el día que quieras
+export function diaSemana(clave) {
+  return (deClave(clave).getDay() + 6) % 7
+}
+export function frecuenciaDe(m) {
+  const f = m?.frecuencia
+  if (f?.modo === 'dias' && Array.isArray(f.dias) && f.dias.length > 0 && f.dias.length < 7) {
+    return { modo: 'dias', dias: [...new Set(f.dias)].filter((d) => d >= 0 && d <= 6).sort() }
+  }
+  if (f?.modo === 'semana' && f.veces >= 1 && f.veces <= 6) return { modo: 'semana', veces: Math.round(f.veces) }
+  return { modo: 'diaria' }
+}
+// Limpia lo que llega del formulario (7 días o 7 veces = cada día).
+export function normalizarFrecuencia(f) {
+  const n = frecuenciaDe({ frecuencia: f })
+  return n.modo === 'diaria' ? null : n
+}
+// ¿Hoy toca? (los de "N por semana" se pueden hacer cualquier día)
+export function tocaHoy(m, hoy) {
+  const f = frecuenciaDe(m)
+  return f.modo !== 'dias' || f.dias.includes(diaSemana(hoy))
+}
+// Veces hechas esta semana.
+export function hechasSemana(m, hoy) {
+  return m?.semanaClave === lunesDe(hoy) ? m.hechasSemana || 0 : 0
+}
+// ¿Se puede marcar hoy?
+export function puedeHacerHoy(m, hoy) {
+  return m.estado === 'pendiente' && m.ultimaHecha !== hoy && tocaHoy(m, hoy)
+}
+// Lo que falta de la cuota semanal y los días que quedan para cumplirla (hoy incluido).
+export function cuotaSemana(m, hoy) {
+  const f = frecuenciaDe(m)
+  if (f.modo !== 'semana') return null
+  const hechas = hechasSemana(m, hoy)
+  const quedanDias = 7 - diaSemana(hoy)
+  return { veces: f.veces, hechas, faltan: Math.max(0, f.veces - hechas), quedanDias }
+}
+// ¿Corre peligro hoy? (para pintar el −❤️ en la lista)
+export function habitoEnRiesgo(m, hoy) {
+  if (m.ultimaHecha === hoy || !tocaHoy(m, hoy)) return false
+  const c = cuotaSemana(m, hoy)
+  return !c || (c.faltan > 0 && c.faltan >= c.quedanDias)
+}
+// Último día programado antes de `hoy` (para saber si la racha sigue).
+function anteriorProgramado(m, hoy) {
+  for (let i = 1; i <= 7; i++) {
+    const d = sumarDias(hoy, -i)
+    if (tocaHoy(m, d)) return d
+  }
+  return sumarDias(hoy, -1)
+}
+// Racha y contador semanal tras completarlo hoy.
+export function marcarHabito(m, hoy) {
+  const f = frecuenciaDe(m)
+  const lunes = lunesDe(hoy)
+  const n = hechasSemana(m, hoy) + 1
+  let racha = m.rachaHabito || 0
+  if (f.modo === 'semana') {
+    // Racha en semanas cumplidas: sube al llegar a la cuota.
+    if (n === f.veces) racha += 1
+  } else {
+    racha = m.ultimaHecha === anteriorProgramado(m, hoy) ? racha + 1 : 1
+  }
+  return { ultimaHecha: hoy, rachaHabito: racha, semanaClave: lunes, hechasSemana: n }
+}
+
+// Veces que un hábito se quedó sin hacer, desde lo último revisado hasta AYER
+// (hoy aún estás a tiempo). Máximo 3 para no hundir a nadie que vuelve de
+// vacaciones. El día de creación no cuenta.
+//   · cada día / días concretos: cada día que tocaba y no se hizo.
+//   · N por semana: al acabar la semana, cada vez que faltó (en la semana de
+//     creación solo se exige lo que cabía en los días que quedaban).
 export function diasHabitoPerdidos(mision, hoy) {
   const ayer = sumarDias(hoy, -1)
+  const f = frecuenciaDe(mision)
+  if (f.modo === 'semana') {
+    const desde = [
+      mision.revisadaHasta ? sumarDias(mision.revisadaHasta, 1) : null,
+      mision.creadaDia || null,
+    ].filter(Boolean).sort().pop()
+    if (!desde || desde > ayer) return 0
+    let total = 0
+    // Cada domingo entre desde y ayer cierra una semana.
+    let domingo = sumarDias(lunesDe(desde), 6)
+    for (let i = 0; domingo <= ayer && i < 60; i++, domingo = sumarDias(domingo, 7)) {
+      const lunes = sumarDias(domingo, -6)
+      let exigidas = f.veces
+      if (mision.creadaDia && mision.creadaDia >= lunes) exigidas = Math.min(f.veces, diasEntre(mision.creadaDia, domingo))
+      const hechas = mision.semanaClave === lunes ? mision.hechasSemana || 0 : 0
+      total += Math.max(0, exigidas - hechas)
+    }
+    return Math.min(3, total)
+  }
   const desde = [
     mision.revisadaHasta ? sumarDias(mision.revisadaHasta, 1) : null,
     mision.creadaDia ? sumarDias(mision.creadaDia, 1) : null,
     mision.ultimaHecha ? sumarDias(mision.ultimaHecha, 1) : null,
   ].filter(Boolean).sort().pop()
   if (!desde || desde > ayer) return 0
-  return Math.min(3, diasEntre(desde, ayer) + 1)
+  if (f.modo === 'diaria') return Math.min(3, diasEntre(desde, ayer) + 1)
+  // Días concretos: solo cuentan los programados (mirando como mucho 3 semanas).
+  let total = 0
+  let d = diasEntre(desde, ayer) > 21 ? sumarDias(ayer, -20) : desde
+  for (; d <= ayer; d = sumarDias(d, 1)) if (f.dias.includes(diaSemana(d))) total++
+  return Math.min(3, total)
 }
 
 // ¿Está vencida una misión de una sola vez?
