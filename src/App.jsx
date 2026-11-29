@@ -23,8 +23,10 @@ import Dietas from './pages/Dietas'
 import Ajustes from './pages/Ajustes'
 import AvisoConfig from './pages/AvisoConfig'
 import GatasAcompanantes from './components/gatas/GatasAcompanantes'
+import Misiones from './pages/Misiones'
+import CapaHeroe from './components/heroe/CapaHeroe'
 
-const CABECERA_OSCURA = new Set(['tareas', 'gym', 'calendario', 'proyectos'])
+const CABECERA_OSCURA = new Set(['tareas', 'gym', 'calendario', 'proyectos', 'misiones'])
 const COLOR_CABECERA = '#1D4E5B' // el mismo que CabeceraTareas (Tareas.jsx)
 
 export default function App() {
@@ -178,6 +180,7 @@ export default function App() {
             <Tareas seccion={seccionTareas} setSeccion={setSeccionTareas} onPendientes={setPendientesAprobar} />
           </div>
         )}
+        {activa('misiones') && <div className={tab === 'misiones' ? `tab-slide-${dir}` : 'hidden'}><Misiones activo={tab === 'misiones'} /></div>}
         {activa('compra') && <div className={tab === 'compra' ? `tab-slide-${dir}` : 'hidden'}><Compra /></div>}
         {activa('dietas') && <div className={tab === 'dietas' ? `tab-slide-${dir}` : 'hidden'}><Dietas activo={tab === 'dietas'} /></div>}
         {activa('gym') && <div className={tab === 'gym' ? `tab-slide-${dir}` : 'hidden'}><Gym /></div>}
@@ -190,6 +193,9 @@ export default function App() {
       <BottomNav activo={tab} onCambiar={cambiarTab} />
 
       <GatasAcompanantes />
+
+      {/* Confeti, sonidos y pantallas de nivel/caída del héroe de Misiones */}
+      {activa('misiones') && <CapaHeroe />}
 
       <Ajustes abierto={ajustesAbierto} onCerrar={() => setAjustesAbierto(false)} />
 

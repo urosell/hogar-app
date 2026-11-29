@@ -349,7 +349,18 @@ export function IconoEstrella({ className = ic, relleno = false }) {
 
 // Icono de una sección por su id. Centraliza el mapa para que la barra, la
 // hoja de "Más" y Ajustes no repitan la lista.
+// Espada (módulo Misiones).
+export function IconoEspada({ className = ic }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M14.5 17.5 3 6V3h3l11.5 11.5" />
+      <path d="m13 19 6-6M16 16l4 4M19 21l2-2" />
+    </svg>
+  )
+}
+
 const ICONOS_MODULO = {
+  misiones: IconoEspada,
   tareas: IconoCasa,
   compra: IconoCompra,
   dietas: IconoDieta,

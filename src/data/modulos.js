@@ -18,6 +18,7 @@ export const MAX_PRINCIPALES = 4
 // en la lista de Ajustes. La barra de abajo usa el orden que elija el usuario.
 export const MODULOS = [
   { id: 'tareas', nav: 'nav.tareas', titulo: 'titulo.tareas', desc: 'aj.modTareasDesc', emoji: '🏠' },
+  { id: 'misiones', nav: 'nav.misiones', titulo: 'titulo.misiones', desc: 'aj.modMisionesDesc', emoji: '⚔️' },
   { id: 'compra', nav: 'nav.compra', titulo: 'titulo.compra', desc: 'aj.modCompraDesc', emoji: '🛒' },
   { id: 'dietas', nav: 'nav.dietas', titulo: 'titulo.dietas', desc: 'aj.modDietasDesc', emoji: '🥗' },
   { id: 'calendario', nav: 'nav.calendario', titulo: 'titulo.calendario', desc: 'aj.modCalendarioDesc', emoji: '📅' },
@@ -28,6 +29,10 @@ export const MODULOS = [
 ]
 
 export const ORDEN_MODULOS = MODULOS.map((m) => m.id)
+
+// Los que existían cuando se empezó a guardar `conocidos` (configuraciones
+// antiguas no lo tienen): todo lo que no esté aquí cuenta como nuevo.
+const MODULOS_ANTES_DE_CONOCIDOS = ['tareas', 'compra', 'dietas', 'calendario', 'gym', 'proyectos', 'recordatorios', 'marketplace']
 
 // Lo que ve quien nunca ha tocado Ajustes (y quien ya usaba la app antes de
 // que esto existiera): todo activo y las 4 de siempre en la barra.
@@ -42,7 +47,14 @@ export function ordenarModulos(ids) {
 // Convierte lo guardado en Firestore en algo siempre usable por la UI.
 // Nunca devuelve listas vacías: la app tiene que poder pintar algo.
 export function normalizarModulos(config) {
-  const guardadosActivos = Array.isArray(config?.activos) ? config.activos : ORDEN_MODULOS
+  let guardadosActivos = Array.isArray(config?.activos) ? config.activos : ORDEN_MODULOS
+  // Módulos que han aparecido DESPUÉS de que el usuario guardase su
+  // configuración: salen activados (si no, nunca se enteraría de que existen).
+  // Si los apaga, al guardar pasan a `conocidos` y se respeta.
+  if (Array.isArray(config?.activos)) {
+    const conocidos = Array.isArray(config.conocidos) ? config.conocidos : MODULOS_ANTES_DE_CONOCIDOS
+    guardadosActivos = [...guardadosActivos, ...ORDEN_MODULOS.filter((id) => !conocidos.includes(id))]
+  }
   let activos = ordenarModulos(guardadosActivos)
   if (activos.length === 0) activos = [ORDEN_MODULOS[0]]
 

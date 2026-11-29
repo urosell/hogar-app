@@ -33,6 +33,22 @@ import {
   deleteField,
 } from 'firebase/firestore'
 import { auth, db, googleProvider } from './config'
+import {
+  aplicarCompletado,
+  aplicarDano,
+  alDia,
+  comprar as comprarHeroe,
+  equipar,
+  claveDia,
+  sumarDias,
+  danoAbandono,
+  diasHabitoPerdidos,
+  estaVencida,
+  normalizarHeroe,
+  dificultadPorPuntos,
+  DIFICULTADES,
+} from '../data/heroe'
+import { ORDEN_MODULOS } from '../data/modulos'
 
 // ───────────────────────────── Autenticación ─────────────────────────────
 
@@ -98,7 +114,9 @@ export async function actualizarNotificaciones(uid, notificaciones) {
 // Preferencia PERSONAL de secciones: qué módulos usa este usuario y cuáles
 // salen en la barra de abajo. Ver src/data/modulos.js.
 export async function guardarModulos(uid, { activos, principales }) {
-  await updateDoc(refUsuario(uid), { modulos: { activos, principales } })
+  // `conocidos`: los módulos que existían cuando el usuario guardó. Uno nuevo
+  // que no esté aquí sale activado (ver normalizarModulos).
+  await updateDoc(refUsuario(uid), { modulos: { activos, principales, conocidos: ORDEN_MODULOS } })
 }
 
 // Cada dispositivo recuerda (localStorage) el último token que guardó. Si el
@@ -1414,5 +1432,172 @@ export function escucharGymRango(hogarId, desdeClave, hastaClave, cb) {
       mapa[d.id] = d.data().asistentes || []
     })
     cb(mapa)
+  })
+}
+
+// ──────────────────────────── Misiones (héroe RPG) ───────────────────────
+// Misiones PERSONALES en `hogares/{id}/misiones` (campo `uid` = dueño) y el
+// héroe de cada uno en `usuarios/{uid}.heroe`. Toda la mecánica (XP, daño,
+// botín, jefe…) es pura y vive en src/data/heroe.js; aquí solo se lee y se
+// escribe en transacción para que dos dispositivos no se pisen.
+// Las consultas usan solo igualdades (uid + estado / uid + cerradaDia):
+// Firestore las resuelve sin índices compuestos.
+
+function misionesCol(hogarId) {
+  return collection(db, 'hogares', hogarId, 'misiones')
+}
+
+export function escucharMisiones(hogarId, uid, cb) {
+  const q = query(misionesCol(hogarId), where('uid', '==', uid), where('estado', '==', 'pendiente'))
+  return onSnapshot(q, (snap) => cb(snap.docs.map((d) => ({ id: d.id, ...d.data() }))))
+}
+
+// Las que se cerraron (hechas, falladas o abandonadas) un día concreto.
+export function escucharMisionesCerradas(hogarId, uid, dia, cb) {
+  const q = query(misionesCol(hogarId), where('uid', '==', uid), where('cerradaDia', '==', dia))
+  return onSnapshot(q, (snap) => cb(snap.docs.map((d) => ({ id: d.id, ...d.data() }))))
+}
+
+export async function crearMision(hogarId, uid, { titulo, notas, dificultad, atributo, repetir, fechaLimite }) {
+  const ahora = new Date()
+  await addDoc(misionesCol(hogarId), {
+    uid,
+    titulo: titulo.trim(),
+    notas: (notas || '').trim(),
+    dificultad,
+    atributo,
+    repetir: repetir || null,
+    fechaLimite: repetir ? null : fechaLimite || null,
+    estado: 'pendiente',
+    creada: serverTimestamp(),
+    creadaMs: ahora.getTime(),
+    creadaDia: claveDia(ahora),
+    ultimaHecha: null,
+    revisadaHasta: null,
+    rachaHabito: 0,
+  })
+}
+
+export async function actualizarMision(hogarId, misionId, { titulo, notas, dificultad, atributo, repetir, fechaLimite }) {
+  await updateDoc(doc(db, 'hogares', hogarId, 'misiones', misionId), {
+    titulo: titulo.trim(),
+    notas: (notas || '').trim(),
+    dificultad,
+    atributo,
+    repetir: repetir || null,
+    fechaLimite: repetir ? null : fechaLimite || null,
+  })
+}
+
+// Borrar sin castigo (solo se ofrece justo después de crearla, para erratas).
+export async function eliminarMision(hogarId, misionId) {
+  await deleteDoc(doc(db, 'hogares', hogarId, 'misiones', misionId))
+}
+
+export async function completarMision(hogarId, uid, misionId) {
+  const refM = doc(db, 'hogares', hogarId, 'misiones', misionId)
+  return runTransaction(db, async (tx) => {
+    const [sU, sM] = await Promise.all([tx.get(refUsuario(uid)), tx.get(refM)])
+    if (!sM.exists()) return { eventos: [] }
+    const m = sM.data()
+    const ahora = new Date()
+    const hoy = claveDia(ahora)
+    if (m.estado !== 'pendiente' || (m.repetir === 'diaria' && m.ultimaHecha === hoy)) return { eventos: [] }
+    const r = aplicarCompletado(sU.data()?.heroe, {
+      dificultad: m.dificultad, atributo: m.atributo, ahora, uid,
+    })
+    tx.update(refUsuario(uid), { heroe: r.heroe })
+    if (m.repetir === 'diaria') {
+      const seguida = m.ultimaHecha === sumarDias(hoy, -1)
+      tx.update(refM, { ultimaHecha: hoy, rachaHabito: seguida ? (m.rachaHabito || 0) + 1 : 1, revisadaHasta: sumarDias(hoy, -1) })
+    } else {
+      tx.update(refM, { estado: 'hecha', cerradaDia: hoy, cerradaMs: ahora.getTime(), xpGanada: r.xp, critico: !!r.critico })
+    }
+    return { eventos: r.eventos }
+  })
+}
+
+// Abandonar = cancelar con castigo (la mitad del daño de fallarla).
+export async function abandonarMision(hogarId, uid, misionId) {
+  const refM = doc(db, 'hogares', hogarId, 'misiones', misionId)
+  return runTransaction(db, async (tx) => {
+    const [sU, sM] = await Promise.all([tx.get(refUsuario(uid)), tx.get(refM)])
+    if (!sM.exists() || sM.data().estado !== 'pendiente') return { eventos: [] }
+    const m = sM.data()
+    const hoy = claveDia()
+    const r = aplicarDano(sU.data()?.heroe, { n: danoAbandono(m.dificultad), motivo: 'abandono', titulo: m.titulo, hoy, uid })
+    tx.update(refUsuario(uid), { heroe: r.heroe })
+    tx.update(refM, { estado: 'abandonada', cerradaDia: hoy, cerradaMs: Date.now() })
+    return { eventos: r.eventos }
+  })
+}
+
+// Pasa revista al abrir la app: misiones vencidas, hábitos que se quedaron
+// sin hacer, cambio de día/semana (retos, racha, jefe). Idempotente: se puede
+// llamar las veces que haga falta; cada castigo se aplica una sola vez porque
+// la transacción vuelve a comprobar el estado de cada misión.
+export async function revisarHeroe(hogarId, uid) {
+  const hoy = claveDia()
+  const snap = await getDocs(query(misionesCol(hogarId), where('uid', '==', uid), where('estado', '==', 'pendiente')))
+  const candidatas = snap.docs
+    .map((d) => ({ id: d.id, ...d.data() }))
+    .filter((m) => estaVencida(m, hoy) || (m.repetir === 'diaria' && diasHabitoPerdidos(m, hoy) > 0))
+  return runTransaction(db, async (tx) => {
+    const sU = await tx.get(refUsuario(uid))
+    const refs = candidatas.map((m) => doc(db, 'hogares', hogarId, 'misiones', m.id))
+    const snaps = await Promise.all(refs.map((r) => tx.get(r)))
+    const antes = sU.data()?.heroe
+    let { heroe, eventos } = alDia(antes, { hoy, uid })
+    snaps.forEach((s, i) => {
+      if (!s.exists()) return
+      const m = s.data()
+      const dif = DIFICULTADES[m.dificultad] || DIFICULTADES.facil
+      if (estaVencida(m, hoy)) {
+        const r = aplicarDano(heroe, { n: dif.dano, motivo: 'vencida', titulo: m.titulo })
+        heroe = r.heroe; eventos = eventos.concat(r.eventos)
+        tx.update(refs[i], { estado: 'fallada', cerradaDia: hoy, cerradaMs: Date.now() })
+      } else if (m.repetir === 'diaria' && m.estado === 'pendiente') {
+        const dias = diasHabitoPerdidos(m, hoy)
+        if (dias > 0) {
+          const r = aplicarDano(heroe, { n: dif.dano * dias, motivo: 'habito', titulo: m.titulo })
+          heroe = r.heroe; eventos = eventos.concat(r.eventos)
+          tx.update(refs[i], { revisadaHasta: sumarDias(hoy, -1), rachaHabito: 0 })
+        }
+      }
+    })
+    // Ya revisado hoy y nada vencido: no escribimos.
+    if (eventos.length === 0 && antes && JSON.stringify(normalizarHeroe(antes)) === JSON.stringify(heroe)) return { eventos }
+    tx.update(refUsuario(uid), { heroe })
+    return { eventos }
+  })
+}
+
+// Tarea de casa completada → también da XP al héroe (atributo Hogar).
+export async function heroePorTareaCasa(uid, puntos) {
+  return runTransaction(db, async (tx) => {
+    const sU = await tx.get(refUsuario(uid))
+    const r = aplicarCompletado(sU.data()?.heroe, {
+      dificultad: dificultadPorPuntos(puntos), atributo: 'hogar', fuente: 'casa',
+      xpBase: Math.max(1, Number(puntos) || 0), uid,
+    })
+    tx.update(refUsuario(uid), { heroe: r.heroe })
+    return { eventos: r.eventos }
+  })
+}
+
+export async function comprarEnTienda(uid, articulo) {
+  return runTransaction(db, async (tx) => {
+    const sU = await tx.get(refUsuario(uid))
+    const r = comprarHeroe(sU.data()?.heroe, articulo)
+    if (r.error) return { eventos: [], error: r.error }
+    tx.update(refUsuario(uid), { heroe: r.heroe })
+    return { eventos: r.eventos }
+  })
+}
+
+export async function equiparObjeto(uid, objetoId) {
+  return runTransaction(db, async (tx) => {
+    const sU = await tx.get(refUsuario(uid))
+    tx.update(refUsuario(uid), { heroe: equipar(sU.data()?.heroe, objetoId) })
   })
 }

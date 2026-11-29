@@ -20,7 +20,8 @@ import { Modal, Vacio, IconoMas, IconoFlecha, SkeletonTarjetas } from '../compon
 import IlustracionTarea from '../components/IlustracionTarea'
 import useProyectosConItems from '../hooks/useProyectosConItems'
 import { pasosParaMi } from '../data/proyectos'
-import { cambiarEstadoItemProyecto } from '../firebase/firebaseService'
+import { cambiarEstadoItemProyecto, heroePorTareaCasa } from '../firebase/firebaseService'
+import { emitirHeroe } from '../servicios/efectosHeroe'
 import { useIdioma } from '../context/IdiomaContext'
 
 const DIA = 24 * 60 * 60 * 1000
@@ -147,6 +148,12 @@ export default function Tareas({ seccion, setSeccion, onPendientes }) {
     setFestejo({ puntos: tarea.puntos, key: Date.now(), uid }) // uid = quien completa/gana
 
     await completarTarea(hogarId, tarea, uid)
+    // Con Misiones activo, la tarea de casa también da XP de Hogar al héroe.
+    if (modulos.activos.includes('misiones')) {
+      heroePorTareaCasa(uid, tarea.puntos)
+        .then((r) => emitirHeroe(r.eventos))
+        .catch((e) => console.error('heroePorTareaCasa', e))
+    }
     enviarPushHogar(companeros, 'tareas', {
       titulo: t('notif.tareaHechaTitulo'),
       cuerpo: t('notif.tareaHechaCuerpo', { nombre: usuario?.nombre || t('notif.alguien'), tarea: tarea.nombre, puntos: tarea.puntos }),
