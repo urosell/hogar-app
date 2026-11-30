@@ -199,6 +199,9 @@ export default function CapaHeroe() {
           case 'cura':
             avisar(`+${e.n} ❤️`, 'reto', 0)
             break
+          case 'error':
+            avisar(t('mis.errorGuardar'), 'dano', 0)
+            break
           default:
         }
       }

@@ -168,14 +168,20 @@ export default function Misiones({ activo }) {
       emitirHeroe(r.eventos, origen)
     } catch (err) {
       console.error(err)
+      emitirHeroe([{ tipo: 'error' }])
       setSaliendo(null)
     }
   }
 
   async function abandonar(m) {
     setDetalle(null)
-    const r = await abandonarMision(hogarId, uid, m.id)
-    emitirHeroe(r.eventos)
+    try {
+      const r = await abandonarMision(hogarId, uid, m.id)
+      emitirHeroe(r.eventos)
+    } catch (err) {
+      console.error(err)
+      emitirHeroe([{ tipo: 'error' }])
+    }
   }
 
   return (

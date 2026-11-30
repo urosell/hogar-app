@@ -255,8 +255,10 @@ export function normalizarHeroe(h) {
   }
 }
 
+// Ojo: quien nunca ha jugado no tiene `heroe` en Firestore (undefined), y
+// JSON.parse(JSON.stringify(undefined)) revienta → normalizar sin clonar.
 function clonar(h) {
-  return normalizarHeroe(JSON.parse(JSON.stringify(h)))
+  return normalizarHeroe(h ? JSON.parse(JSON.stringify(h)) : null)
 }
 
 // ── Piezas internas (mutan el clon) ──
