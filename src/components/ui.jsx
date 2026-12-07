@@ -128,7 +128,7 @@ export function MovimientoRow({ mov, quien }) {
   const { idioma } = useIdioma()
   const puntos = mov.puntos || 0
   const positivo = puntos >= 0
-  const icono = mov.tipo === 'canje' ? (mov.icono || '🎁') : '✅'
+  const icono = mov.tipo === 'canje' || mov.tipo === 'carrera' ? (mov.icono || '🎁') : '✅'
   const fecha = mov.fecha?.toDate?.()
   const locale = idioma === 'ca' ? 'ca-ES' : 'es-ES'
   const cuando = fecha
@@ -359,7 +359,20 @@ export function IconoEspada({ className = ic }) {
   )
 }
 
+// Zapatilla (módulo Carrera).
+export function IconoCarrera({ className = ic }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="14" cy="4" r="2" />
+      <path d="M8 21l3-6 3 2v5" />
+      <path d="M6 12l3-4 4 1 3 4 3 1" />
+      <path d="M11 15l2-5" />
+    </svg>
+  )
+}
+
 const ICONOS_MODULO = {
+  carrera: IconoCarrera,
   misiones: IconoEspada,
   tareas: IconoCasa,
   compra: IconoCompra,

@@ -1609,3 +1609,74 @@ export async function equiparObjeto(uid, objetoId) {
     tx.update(refUsuario(uid), { heroe: equipar(sU.data()?.heroe, objetoId) })
   })
 }
+
+// ─────────────────────── Carrera (plan de media maratón) ──────────────────
+// Datos PERSONALES (campo `uid`), como Misiones, bajo el hogar para no tocar
+// las reglas de Firestore:
+//   carreraPlanes/{uid}_{planId}           meta del plan + `sessions` (estático,
+//                                          lo sube scripts/seed-running.cjs)
+//   carreraSesiones/{uid}_{planId}_{fecha} estado de cada día: done, runId,
+//                                          skipped, movedTo, notes, puntosDados
+//   carreraRuns/{uid}_{runId}              una salida (esquema de runs.json)
+// Consultas solo por igualdad de `uid` → sin índices compuestos.
+
+function carreraCol(hogarId, nombre) {
+  return collection(db, 'hogares', hogarId, nombre)
+}
+
+export function escucharPlanesCarrera(hogarId, uid, cb) {
+  const q = query(carreraCol(hogarId, 'carreraPlanes'), where('uid', '==', uid))
+  return onSnapshot(q, (snap) => cb(snap.docs.map((d) => ({ docId: d.id, ...d.data() }))))
+}
+
+// Mapa fecha original de la sesión → estado.
+export function escucharSesionesCarrera(hogarId, uid, planId, cb) {
+  const q = query(carreraCol(hogarId, 'carreraSesiones'), where('uid', '==', uid), where('planId', '==', planId))
+  return onSnapshot(q, (snap) => {
+    const mapa = {}
+    snap.docs.forEach((d) => (mapa[d.data().fecha] = d.data()))
+    cb(mapa)
+  })
+}
+
+export function escucharRunsCarrera(hogarId, uid, cb) {
+  const q = query(carreraCol(hogarId, 'carreraRuns'), where('uid', '==', uid))
+  return onSnapshot(q, (snap) => {
+    cb(snap.docs.map((d) => d.data()).sort((a, b) => (a.id < b.id ? 1 : -1)))
+  })
+}
+
+// Cambia el estado de una sesión del plan. `cambios` ⊂ { done, skipped,
+// movedTo, notes }. Al marcarla hecha por PRIMERA vez suma los puntos del
+// hogar (flag puntosDados, como los pasos de Proyectos). Un día de gym hecho
+// también se apunta en el contador de Gym.
+export async function cambiarSesionCarrera(hogarId, uid, plan, sesion, cambios, puntos = 0) {
+  const ref = doc(db, 'hogares', hogarId, 'carreraSesiones', `${uid}_${plan.id}_${sesion.date}`)
+  const darPuntos = await runTransaction(db, async (tx) => {
+    const s = await tx.get(ref)
+    const previo = s.exists() ? s.data() : {}
+    const datos = { uid, planId: plan.id, fecha: sesion.date, ...cambios, actualizada: serverTimestamp() }
+    if (cambios.done) datos.skipped = false
+    if (cambios.skipped) datos.done = false
+    const dar = !!cambios.done && puntos > 0 && !previo.puntosDados
+    if (dar) {
+      datos.puntosDados = true
+      tx.update(refUsuario(uid), { puntos: increment(puntos) })
+      tx.set(doc(movimientosCol(hogarId)), {
+        tipo: 'carrera',
+        uid,
+        concepto: sesion.title,
+        icono: '🏃',
+        puntos,
+        fecha: serverTimestamp(),
+      })
+    }
+    tx.set(ref, datos, { merge: true })
+    return dar
+  })
+  if (sesion.type === 'gym' && cambios.done != null) {
+    // `sesion.dia` = día efectivo (si se movió), lo añade la página.
+    await alternarGym(hogarId, sesion.dia || sesion.date, uid, !!cambios.done)
+  }
+  return darPuntos
+}

@@ -24,9 +24,10 @@ import Ajustes from './pages/Ajustes'
 import AvisoConfig from './pages/AvisoConfig'
 import GatasAcompanantes from './components/gatas/GatasAcompanantes'
 import Misiones from './pages/Misiones'
+import Carrera from './pages/Carrera'
 import CapaHeroe from './components/heroe/CapaHeroe'
 
-const CABECERA_OSCURA = new Set(['tareas', 'gym', 'calendario', 'proyectos', 'misiones'])
+const CABECERA_OSCURA = new Set(['tareas', 'gym', 'calendario', 'proyectos', 'misiones', 'carrera'])
 const COLOR_CABECERA = '#1D4E5B' // el mismo que CabeceraTareas (Tareas.jsx)
 
 export default function App() {
@@ -183,6 +184,7 @@ export default function App() {
         {activa('misiones') && <div className={tab === 'misiones' ? `tab-slide-${dir}` : 'hidden'}><Misiones activo={tab === 'misiones'} /></div>}
         {activa('compra') && <div className={tab === 'compra' ? `tab-slide-${dir}` : 'hidden'}><Compra /></div>}
         {activa('dietas') && <div className={tab === 'dietas' ? `tab-slide-${dir}` : 'hidden'}><Dietas activo={tab === 'dietas'} /></div>}
+        {activa('carrera') && <div className={tab === 'carrera' ? `tab-slide-${dir}` : 'hidden'}><Carrera activo={tab === 'carrera'} /></div>}
         {activa('gym') && <div className={tab === 'gym' ? `tab-slide-${dir}` : 'hidden'}><Gym /></div>}
         {activa('proyectos') && <div className={tab === 'proyectos' ? `tab-slide-${dir}` : 'hidden'}><Proyectos /></div>}
         {activa('calendario') && <div className={tab === 'calendario' ? `tab-slide-${dir}` : 'hidden'}><Calendario /></div>}

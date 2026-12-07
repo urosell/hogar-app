@@ -22,6 +22,7 @@ export const MODULOS = [
   { id: 'compra', nav: 'nav.compra', titulo: 'titulo.compra', desc: 'aj.modCompraDesc', emoji: '🛒' },
   { id: 'dietas', nav: 'nav.dietas', titulo: 'titulo.dietas', desc: 'aj.modDietasDesc', emoji: '🥗' },
   { id: 'calendario', nav: 'nav.calendario', titulo: 'titulo.calendario', desc: 'aj.modCalendarioDesc', emoji: '📅' },
+  { id: 'carrera', nav: 'nav.carrera', titulo: 'titulo.carrera', desc: 'aj.modCarreraDesc', emoji: '🏃' },
   { id: 'gym', nav: 'nav.gym', titulo: 'titulo.gym', desc: 'aj.modGymDesc', emoji: '💪' },
   { id: 'proyectos', nav: 'nav.proyectos', titulo: 'titulo.proyectos', desc: 'aj.modProyectosDesc', emoji: '🛠️' },
   { id: 'recordatorios', nav: 'nav.recordatorios', titulo: 'titulo.recordatorios', desc: 'aj.modRecordatoriosDesc', emoji: '⏰' },

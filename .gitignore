@@ -31,3 +31,7 @@ Thumbs.db
 
 # Recursos de diseño (no parte de la app)
 *.sketch
+
+# Datos personales del módulo Carrera (plan, salidas, capturas de Huawei y
+# destino del seed). El repo es público: viven solo en local y en Firestore.
+data/running/
