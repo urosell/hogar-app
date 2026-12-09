@@ -10,6 +10,7 @@ import {
 } from '../firebase/firebaseService'
 import {
   PUNTOS_SESION,
+  CARRERA_DA_PUNTOS,
   fmtRitmo,
   fmtDuracion,
   fmtKm,
@@ -127,7 +128,7 @@ export default function Carrera({ activo }) {
 
   async function cambiar(sesion, cambios) {
     try {
-      const puntos = cambios.done ? PUNTOS_SESION[sesion.type] || 0 : 0
+      const puntos = CARRERA_DA_PUNTOS && cambios.done ? PUNTOS_SESION[sesion.type] || 0 : 0
       const dia = cambios.movedTo || diaEfectivo(sesion, estados[sesion.date])
       const dio = await cambiarSesionCarrera(hogarId, uid, plan, { ...sesion, dia }, cambios, puntos)
       if (dio) mostrarAviso(t('car.puntosGanados', { n: puntos }))
@@ -433,7 +434,7 @@ function DetalleSesion({ plan, sesion, estado, runs, onCambiar, onRun }) {
           <button className="btn btn-secundario" onClick={() => onCambiar({ skipped: true })} disabled={st === 'hecha'}>⏭️ {t('car.saltar')}</button>
         )}
       </div>
-      {PUNTOS_SESION[sesion.type] > 0 && !estado?.puntosDados && st !== 'hecha' && (
+      {CARRERA_DA_PUNTOS && PUNTOS_SESION[sesion.type] > 0 && !estado?.puntosDados && st !== 'hecha' && (
         <p className="-mt-2 text-center text-xs text-oliva-oscuro/60">{t('car.daPuntos', { n: PUNTOS_SESION[sesion.type] })}</p>
       )}
 

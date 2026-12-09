@@ -9,7 +9,10 @@
 export const TIPOS = ['gym', 'easy', 'quality', 'long', 'test', 'optional', 'rest', 'race']
 export const TIPOS_CLAVE = ['quality', 'long', 'test', 'race']
 
-// Puntos del hogar al marcar una sesión como hecha (una sola vez por sesión).
+// Puntos del hogar al marcar una sesión como hecha (una sola vez por sesión). Ahora desactivado con CARRERA_DA_PUNTOS.
+// Desactivado de momento: solo una persona del hogar usa Carrera y los puntos
+// se comparten con el marketplace. Poner a true para volver a darlos.
+export const CARRERA_DA_PUNTOS = false
 export const PUNTOS_SESION = { easy: 10, quality: 15, long: 20, test: 20, race: 50, optional: 5, gym: 5, rest: 0 }
 
 // Ritmo con el que se estiman los km de las sesiones que van por minutos.

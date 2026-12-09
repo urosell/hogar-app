@@ -19,7 +19,8 @@ const admin = require(path.join(__dirname, '..', 'functions', 'node_modules', 'f
 
 const DIR = path.join(__dirname, '..', 'data', 'running')
 const SECO = process.argv.includes('--dry-run')
-// Mismos valores que PUNTOS_SESION en src/data/carrera.js.
+// Mismos valores que CARRERA_DA_PUNTOS / PUNTOS_SESION en src/data/carrera.js.
+const CARRERA_DA_PUNTOS = false
 const PUNTOS_SESION = { easy: 10, quality: 15, long: 20, test: 20, race: 50, optional: 5, gym: 5, rest: 0 }
 
 function leer(nombre) {
@@ -80,7 +81,7 @@ async function main() {
       continue
     }
     const ref = hogar.collection('carreraSesiones').doc(`${uid}_${plan.id}_${fecha}`)
-    const puntos = PUNTOS_SESION[sesion.type] || 0
+    const puntos = CARRERA_DA_PUNTOS ? PUNTOS_SESION[sesion.type] || 0 : 0
     if (SECO) {
       console.log(`  Sesión ${fecha} → hecha${runId ? ` (salida ${runId})` : ''}`)
       continue
