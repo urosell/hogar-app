@@ -45,7 +45,7 @@ async function main() {
 
   // ── Plan: meta + sesiones (contenido estático) ──
   const { sessions, ...meta } = plan
-  const sesiones = sessions.map(({ done, runId, ...s }) => s)
+  const sesiones = sessions.map(({ done, runId, movedTo, ...s }) => s)
   console.log(`Plan ${plan.id}: ${sesiones.length} sesiones`)
   if (!SECO) {
     await hogar.collection('carreraPlanes').doc(`${uid}_${plan.id}`).set(limpio({ ...meta, sessions: sesiones, uid, subido: new Date().toISOString() }))
@@ -57,6 +57,15 @@ async function main() {
     const desfase = suma - r.durationSec
     console.log(`Salida ${r.id}: ${r.distanceKm} km${Math.abs(desfase) > 15 ? `  ⚠️ splits+resto no cuadran (${desfase > 0 ? '+' : ''}${desfase} s)` : ''}`)
     if (!SECO) await hogar.collection('carreraRuns').doc(`${uid}_${r.id}`).set(limpio({ ...r, uid }))
+  }
+
+  // ── Sesiones movidas de día (`movedTo` en plan.json) ──
+  for (const s of sessions.filter((x) => x.movedTo)) {
+    console.log(`  Sesión ${s.date} → movida al ${s.movedTo}`)
+    if (!SECO) {
+      await hogar.collection('carreraSesiones').doc(`${uid}_${plan.id}_${s.date}`)
+        .set({ uid, planId: plan.id, fecha: s.date, movedTo: s.movedTo }, { merge: true })
+    }
   }
 
   // ── Estado de las sesiones hechas ──
